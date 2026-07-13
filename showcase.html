@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Minjun Kim - Project Showcase</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        /* 슬라이더 커스텀 스타일 */
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 16px;
+            width: 16px;
+            border-radius: 50%;
+            background: #10b981;
+            cursor: pointer;
+            margin-top: -6px;
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 4px;
+            cursor: pointer;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 2px;
+        }
+    </style>
+</head>
+<body class="bg-gray-900 text-white min-h-screen font-sans antialiased overflow-x-hidden relative pb-20">
+    
+    <div id="toast-area" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <main class="max-w-5xl mx-auto p-6 md:p-12 space-y-10">
+        
+        <header class="flex flex-col md:flex-row justify-between items-start md:items-center gap-6 pb-6 border-b border-white/10">
+            <div>
+                <h1 class="text-2xl font-bold text-white flex items-center gap-3">
+                    <i class="fa-solid fa-flask text-emerald-400"></i> 핵심 프로젝트 쇼케이스
+                </h1>
+                <p class="text-gray-400 text-sm mt-2">체화 지능 시뮬레이터 & 딥러닝 오디오 필터링</p>
+            </div>
+            <a href="index.html" class="px-5 py-2.5 bg-white/5 hover:bg-white/10 border border-white/10 rounded-xl text-sm font-medium transition-colors flex items-center justify-center">
+                <i class="fa-solid fa-arrow-left mr-2"></i> 메인으로 돌아가기
+            </a>
+        </header>
+
+        <section class="space-y-6">
+            <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-4">
+                <div>
+                    <h2 class="text-xl font-bold">자립형 체화 지능 2D 시뮬레이터</h2>
+                    <p class="text-sm text-gray-400 mt-1">에이전트가 배터리(에너지)를 스스로 탐색하고 충전하는 과정을 시각화합니다.</p>
+                </div>
+                <div class="flex gap-2">
+                    <button onclick="spawnBatteryRandomly()" class="px-4 py-2 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 hover:bg-emerald-500/20 rounded-lg text-xs font-bold transition-colors">
+                        <i class="fa-solid fa-bolt mr-1"></i> 에너지 생성
+                    </button>
+                    <button onclick="resetSimulation()" class="px-4 py-2 bg-gray-800 text-gray-300 border border-gray-700 hover:bg-gray-700 rounded-lg text-xs font-bold transition-colors">
+                        <i class="fa-solid fa-arrow-rotate-right mr-1"></i> 초기화
+                    </button>
+                </div>
+            </div>
+
+            <div class="bg-black border border-white/10 rounded-2xl overflow-hidden shadow-2xl relative">
+                <div class="absolute top-0 left-0 w-full p-4 flex justify-between items-center z-10 bg-gradient-to-b from-black/80 to-transparent pointer-events-none">
+                    <div id="sim-state-badge" class="inline-flex items-center px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-bold">
+                        <i class="fa-solid fa-compass mr-1.5 animate-spin"></i> 탐색 배회 중 (Wandering)
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <span class="text-xs font-bold text-gray-300">ENERGY</span>
+                        <div class="w-32 h-3 bg-gray-800 rounded-full overflow-hidden border border-gray-700">
+                            <div id="sim-energy-bar" class="h-full bg-gradient-to-r from-emerald-500 to-teal-400 transition-all duration-300" style="width: 100%;"></div>
+                        </div>
+                        <span id="sim-energy-pct" class="text-xs font-bold w-8 text-right text-white">100%</span>
+                    </div>
+                </div>
+
+                <div id="canvas-container" class="w-full h-80 relative cursor-crosshair">
+                    <canvas id="simulation-canvas" class="block w-full h-full"></canvas>
+                </div>
+                <div class="p-3 bg-gray-900 border-t border-white/10 text-center text-xs text-gray-500">
+                    💡 캔버스 영역을 클릭(터치)하면 해당 위치에 에너지가 스폰됩니다.
+                </div>
+            </div>
+        </section>
+
+        <hr class="border-white/10">
+
+        <section class="space-y-6">
+            <div>
+                <h2 class="text-xl font-bold">오디오 합성 및 디리버브(De-reverb) 필터링 쇼케이스</h2>
+                <p class="text-sm text-gray-400 mt-1">Web Audio API를 활용하여 합성된 소리의 잔향(Reverb)을 실시간으로 조절합니다.</p>
+            </div>
+
+            <div class="grid md:grid-cols-2 gap-6">
+                <div class="bg-white/5 border border-white/10 rounded-2xl p-6 flex flex-col justify-center space-y-8">
+                    <button id="toggle-audio-btn" onclick="toggleSynthAudio()" class="w-full py-4 bg-emerald-500 hover:bg-emerald-400 text-gray-900 rounded-xl font-bold transition-colors shadow-[0_0_15px_rgba(16,185,129,0.2)] flex items-center justify-center text-lg">
+                        <i id="play-icon" class="fa-solid fa-play mr-2"></i> <span id="play-btn-text">샘플 멜로디 재생 (합성음)</span>
+                    </button>
+
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-center text-sm font-bold">
+                            <span class="text-gray-300"><i class="fa-solid fa-filter mr-1"></i> U-Net 필터 (잔향 제거율)</span>
+                            <span id="slider-percentage-text" class="text-emerald-400">복원율: 50%</span>
+                        </div>
+                        <input type="range" id="reverb-slider" min="0" max="100" value="50" class="w-full appearance-none bg-transparent">
+                        <div class="flex justify-between text-xs text-gray-500 font-medium">
+                            <span>원음 유지 (Dry)</span>
+                            <span>잔향 최대 (Wet)</span>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="bg-black border border-white/10 rounded-2xl relative h-48 md:h-auto overflow-hidden flex items-center justify-center">
+                    <div id="waveform-placeholder-text" class="absolute inset-0 flex flex-col items-center justify-center text-gray-500 z-10 pointer-events-none">
+                        <i class="fa-solid fa-wave-square text-3xl mb-2 opacity-50"></i>
+                        <span class="text-sm font-medium">오디오를 재생하면 파형이 표시됩니다.</span>
+                    </div>
+                    <canvas id="wave-canvas" class="block w-full h-full opacity-80"></canvas>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <script>
+        // --- 전역 변수 ---
+        let canvas, ctx, batteries = [], agent, simState, particles = [], simLoopId;
+        let waveCanvas, waveCtx, audioCtx, osc, gainNode, delayNode, feedbackGain, noteInterval, waveAnimId;
+        let audioPlaying = false;
+
+        // --- TOAST NOTIFICATIONS (공통) ---
+        function showNotification(message, icon = 'fa-leaf') {
+            const container = document.getElementById('toast-area');
+            const toast = document.createElement('div');
+            toast.className = 'bg-gray-950/95 text-white text-xs md:text-sm font-medium px-4 py-3 rounded-2xl shadow-xl flex items-center space-x-3 pointer-events-auto backdrop-blur-md transform translate-y-4 opacity-0 transition-all duration-300 border border-white/10';
+            toast.innerHTML = `<span class="text-emerald-400"><i class="fa-solid ${icon}"></i></span> <span>${message}</span>`;
+            
+            container.appendChild(toast);
+
+            requestAnimationFrame(() => {
+                toast.classList.remove('translate-y-4', 'opacity-0');
+            });
+
+            setTimeout(() => {
+                toast.classList.add('translate-y-[-10px]', 'opacity-0');
+                setTimeout(() => { toast.remove(); }, 300);
+            }, 3000);
+        }
+
+        // --- EMBODIED AI SIMULATOR ENGINE (CANVAS) ---
+        function setupCanvasSize() {
+            const container = document.getElementById('canvas-container');
+            canvas.width = container.clientWidth;
+            canvas.height = container.clientHeight;
+        }
+
+        function initSimulation() {
+            setupCanvasSize();
+            batteries = [
+                { x: canvas.width * 0.2, y: canvas.height * 0.3, active: true },
+                { x: canvas.width * 0.7, y: canvas.height * 0.6, active: true }
+            ];
+            agent = {
+                x: canvas.width / 2,
+                y: canvas.height / 2,
+                vx: 1.5 - Math.random() * 3,
+                vy: 1.5 - Math.random() * 3,
+                r: 9,
+                energy: 100
+            };
+            simState = 'wandering';
+            particles = [];
+            updateSimControlsUI();
+        }
+
+        function drawSimulation() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+            // Draw grid background
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.03)';
+            ctx.lineWidth = 1;
+            const gridGap = 30;
+            for (let x = 0; x < canvas.width; x += gridGap) {
+                ctx.beginPath();
+                ctx.moveTo(x, 0);
+                ctx.lineTo(x, canvas.height);
+                ctx.stroke();
+            }
+            for (let y = 0; y < canvas.height; y += gridGap) {
+                ctx.beginPath();
+                ctx.moveTo(0, y);
+                ctx.lineTo(canvas.width, y);
+                ctx.stroke();
+            }
+
+            // Draw Batteries
+            batteries.forEach(bat => {
+                if (!bat.active) return;
+                ctx.beginPath();
+                ctx.arc(bat.x, bat.y, 14, 0, Math.PI * 2);
+                ctx.fillStyle = 'rgba(16, 185, 129, 0.15)';
+                ctx.fill();
+
+                ctx.beginPath();
+                ctx.arc(bat.x, bat.y, 6, 0, Math.PI * 2);
+                ctx.fillStyle = '#10b981';
+                ctx.fill();
+
+                ctx.fillStyle = '#ffffff';
+                ctx.font = '8px Arial';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText('⚡', bat.x, bat.y);
+            });
+
+            // Update & Draw Particles
+            particles.forEach((part, index) => {
+                part.x += part.vx;
+                part.y += part.vy;
+                part.alpha -= 0.02;
+                if (part.alpha <= 0) {
+                    particles.splice(index, 1);
+                    return;
+                }
+                ctx.save();
+                ctx.globalAlpha = part.alpha;
+                ctx.fillStyle = part.color;
+                ctx.beginPath();
+                ctx.arc(part.x, part.y, part.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            });
+
+            // Update Agent State & Position
+            agent.energy -= 0.08; 
+            if (agent.energy < 0) agent.energy = 0;
+
+            let targetBattery = null;
+            if (agent.energy <= 50) {
+                let minDist = 999999;
+                batteries.forEach(bat => {
+                    if (!bat.active) return;
+                    let dist = Math.hypot(bat.x - agent.x, bat.y - agent.y);
+                    if (dist < minDist) {
+                        minDist = dist;
+                        targetBattery = bat;
+                    }
+                });
+            }
+
+            if (targetBattery) {
+                simState = 'homing';
+                let dx = targetBattery.x - agent.x;
+                let dy = targetBattery.y - agent.y;
+                let angle = Math.atan2(dy, dx);
+                agent.vx = Math.cos(angle) * 2.5;
+                agent.vy = Math.sin(angle) * 2.5;
+
+                ctx.strokeStyle = 'rgba(16, 185, 129, 0.3)';
+                ctx.lineWidth = 1.5;
+                ctx.setLineDash([4, 4]);
+                ctx.beginPath();
+                ctx.moveTo(agent.x, agent.y);
+                ctx.lineTo(targetBattery.x, targetBattery.y);
+                ctx.stroke();
+                ctx.setLineDash([]);
+            } else {
+                simState = 'wandering';
+                agent.vx += (Math.random() - 0.5) * 0.2;
+                agent.vy += (Math.random() - 0.5) * 0.2;
+                
+                let speed = Math.hypot(agent.vx, agent.vy);
+                if (speed > 1.8) {
+                    agent.vx = (agent.vx / speed) * 1.8;
+                    agent.vy = (agent.vy / speed) * 1.8;
+                }
+            }
+
+            // Boundary collision
+            agent.x += agent.vx;
+            agent.y += agent.vy;
+            if (agent.x - agent.r < 0 || agent.x + agent.r > canvas.width) agent.vx *= -1;
+            if (agent.y - agent.r < 0 || agent.y + agent.r > canvas.height) agent.vy *= -1;
+            agent.x = Math.max(agent.r, Math.min(canvas.width - agent.r, agent.x));
+            agent.y = Math.max(agent.r, Math.min(canvas.height - agent.r, agent.y));
+
+            // Collision with batteries
+            batteries.forEach((bat, index) => {
+                if (!bat.active) return;
+                let dist = Math.hypot(bat.x - agent.x, bat.y - agent.y);
+                if (dist < agent.r + 14) {
+                    bat.active = false;
+                    agent.energy = Math.min(100, agent.energy + 40);
+                    spawnEatParticles(bat.x, bat.y);
+                    showNotification('🔋 에이전트가 에너지를 감지하여 자가 충전했습니다!', 'fa-battery-full');
+                    batteries.splice(index, 1);
+                }
+            });
+
+            // Draw Agent
+            ctx.strokeStyle = 'rgba(59, 130, 246, 0.2)';
+            ctx.lineWidth = 2;
+            ctx.beginPath();
+            ctx.arc(agent.x, agent.y, agent.r + 15, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(agent.x, agent.y, agent.r, 0, Math.PI * 2);
+            ctx.fillStyle = agent.energy > 30 ? '#3b82f6' : '#ef4444';
+            ctx.fill();
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.moveTo(agent.x, agent.y);
+            ctx.lineTo(agent.x + (agent.vx * 6), agent.y + (agent.vy * 6));
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            updateSimControlsUI();
+            simLoopId = requestAnimationFrame(drawSimulation);
+        }
+
+        function updateSimControlsUI() {
+            const energyPct = Math.floor(agent.energy);
+            document.getElementById('sim-energy-pct').textContent = `${energyPct}%`;
+            
+            const bar = document.getElementById('sim-energy-bar');
+            bar.style.width = `${energyPct}%`;
+            
+            const badge = document.getElementById('sim-state-badge');
+            if (simState === 'homing') {
+                badge.className = 'inline-flex items-center px-3 py-1 rounded-full bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold';
+                badge.innerHTML = '<i class="fa-solid fa-bolt mr-1.5 animate-bounce"></i> 생존 충전 추적 (Homing)';
+                bar.classList.replace('from-emerald-500', 'from-red-500');
+                bar.classList.replace('to-teal-400', 'to-rose-400');
+            } else {
+                badge.className = 'inline-flex items-center px-3 py-1 rounded-full bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-xs font-bold';
+                badge.innerHTML = '<i class="fa-solid fa-compass mr-1.5 animate-spin"></i> 탐색 배회 중 (Wandering)';
+                bar.classList.replace('from-red-500', 'from-emerald-500');
+                bar.classList.replace('to-rose-400', 'to-teal-400');
+            }
+        }
+
+        function spawnEatParticles(x, y) {
+            for (let i = 0; i < 15; i++) {
+                particles.push({
+                    x: x, y: y,
+                    vx: (Math.random() - 0.5) * 4,
+                    vy: (Math.random() - 0.5) * 4,
+                    size: Math.random() * 3 + 1,
+                    color: '#10b981',
+                    alpha: 1
+                });
+            }
+        }
+
+        function spawnBatteryRandomly() {
+            let px = Math.random() * (canvas.width - 40) + 20;
+            let py = Math.random() * (canvas.height - 40) + 20;
+            batteries.push({ x: px, y: py, active: true });
+            showNotification('⚡ 환경에 에너지 칩을 무작위 생성했습니다.', 'fa-bolt');
+        }
+
+        function resetSimulation() {
+            initSimulation();
+            showNotification('🤖 시뮬레이터 환경을 처음 상태로 재설정했습니다.', 'fa-arrow-rotate-right');
+        }
+
+        // --- AUDIO ENGINE ---
+        function setupWaveCanvas() {
+            waveCanvas.width = waveCanvas.parentElement.clientWidth;
+            waveCanvas.height = waveCanvas.parentElement.clientHeight;
+        }
+
+        function initAudioEngine() {
+            if (!audioCtx) {
+                audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            }
+            if (audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function toggleSynthAudio() {
+            initAudioEngine();
+
+            const btnText = document.getElementById('play-btn-text');
+            const playIcon = document.getElementById('play-icon');
+            const placeholder = document.getElementById('waveform-placeholder-text');
+
+            if (audioPlaying) {
+                // STOP AUDIO
+                clearInterval(noteInterval);
+                if (osc) {
+                    try { osc.stop(); } catch(e) {}
+                    osc = null;
+                }
+                audioPlaying = false;
+                btnText.textContent = '샘플 멜로디 재생 (합성음)';
+                playIcon.className = 'fa-solid fa-play';
+                placeholder.style.display = 'flex';
+                cancelAnimationFrame(waveAnimId);
+                clearWaveformCanvas();
+                showNotification('🔇 오디오 재생을 일시 정지합니다.', 'fa-circle-stop');
+            } else {
+                // START AUDIO
+                audioPlaying = true;
+                btnText.textContent = '사운드 멈추기';
+                playIcon.className = 'fa-solid fa-stop';
+                placeholder.style.display = 'none';
+                
+                setupWaveCanvas();
+                startMelodyLoop();
+                animateWaveform();
+                showNotification('🎵 음성 시뮬레이션 합성 신호 루프가 기동되었습니다.', 'fa-volume-high');
+            }
+        }
+
+        function startMelodyLoop() {
+            const pentatonic = [261.63, 293.66, 329.63, 392.00, 440.00]; 
+            let noteIdx = 0;
+
+            gainNode = audioCtx.createGain();
+            gainNode.gain.setValueAtTime(0.12, audioCtx.currentTime);
+
+            delayNode = audioCtx.createDelay(1.0);
+            delayNode.delayTime.setValueAtTime(0.35, audioCtx.currentTime); 
+
+            feedbackGain = audioCtx.createGain();
+            
+            const sliderVal = document.getElementById('reverb-slider').value;
+            updateAudioFilter(sliderVal);
+
+            delayNode.connect(feedbackGain);
+            feedbackGain.connect(delayNode);
+
+            gainNode.connect(audioCtx.destination);
+            gainNode.connect(delayNode);
+            delayNode.connect(audioCtx.destination);
+
+            noteInterval = setInterval(() => {
+                if (!audioPlaying) return;
+
+                if (osc) {
+                    try { osc.stop(); } catch(e){}
+                }
+
+                osc = audioCtx.createOscillator();
+                osc.type = 'sine';
+                
+                const note = pentatonic[noteIdx % pentatonic.length];
+                noteIdx++;
+
+                osc.frequency.setValueAtTime(note, audioCtx.currentTime);
+                osc.connect(gainNode);
+                
+                osc.start();
+                gainNode.gain.cancelScheduledValues(audioCtx.currentTime);
+                gainNode.gain.setValueAtTime(0.12, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + 0.35);
+
+            }, 400);
+        }
+
+        function updateAudioFilter(value) {
+            const pct = 100 - value;
+            document.getElementById('slider-percentage-text').textContent = `복원율: ${pct}%`;
+
+            const feedbackValue = (value / 100) * 0.8;
+            if (feedbackGain) {
+                feedbackGain.gain.setValueAtTime(feedbackValue, audioCtx.currentTime);
+            }
+        }
+
+        function clearWaveformCanvas() {
+            waveCtx.clearRect(0, 0, waveCanvas.width, waveCanvas.height);
+        }
+
+        function animateWaveform() {
+            if (!audioPlaying) return;
+            waveCtx.clearRect(0, 0, waveCanvas.width, waveCanvas.height);
+
+            const time = Date.now() * 0.01;
+            const sliderVal = document.getElementById('reverb-slider').value;
+
+            waveCtx.beginPath();
+            waveCtx.lineWidth = 2;
+            waveCtx.strokeStyle = '#10b981';
+
+            for (let i = 0; i < waveCanvas.width; i++) {
+                const x = i;
+                let y = waveCanvas.height / 2 + Math.sin(x * 0.05 + time) * 15;
+                
+                if (sliderVal > 5) {
+                    y += Math.sin(x * 0.15 + time * 1.5) * (sliderVal / 100) * 10;
+                    y += Math.cos(x * 0.3 + time * 2) * (sliderVal / 100) * 5;
+                }
+
+                if (i === 0) waveCtx.moveTo(x, y);
+                else waveCtx.lineTo(x, y);
+            }
+            waveCtx.stroke();
+
+            waveAnimId = requestAnimationFrame(animateWaveform);
+        }
+
+        // --- EVENT LISTENERS & ONLOAD ---
+        window.addEventListener('resize', function() {
+            setupCanvasSize();
+            setupWaveCanvas();
+        });
+
+        document.getElementById('reverb-slider').addEventListener('input', function(e) {
+            updateAudioFilter(e.target.value);
+        });
+
+        window.onload = function() {
+            // 시뮬레이터 캔버스 설정
+            canvas = document.getElementById('simulation-canvas'); 
+            ctx = canvas.getContext('2d');
+            
+            // 시뮬레이터 캔버스 클릭 이벤트 바인딩
+            canvas.addEventListener('click', function(e) {
+                const rect = canvas.getBoundingClientRect();
+                const clickX = e.clientX - rect.left;
+                const clickY = e.clientY - rect.top;
+                batteries.push({ x: clickX, y: clickY, active: true });
+                showNotification('⚡ 터치한 자리에 에너지 칩을 배치했습니다!', 'fa-bolt');
+            });
+
+            // 오디오 캔버스 설정
+            waveCanvas = document.getElementById('wave-canvas');
+            waveCtx = waveCanvas.getContext('2d');
+
+            // 초기화
+            initSimulation();
+            drawSimulation();
+            setupWaveCanvas();
+        };
+    </script>
+</body>
+</html>
